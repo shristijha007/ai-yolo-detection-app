@@ -1,0 +1,184 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": [],
+      "authorship_tag": "ABX9TyOQljtsA96dsTXw20ISNY5A",
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/shristijha007/ai-yolo-detection-app/blob/main/data%20sales\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "execution_count": 2,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "gZB1eYh3Aq_p",
+        "outputId": "db91a907-964f-4514-d89f-3940cdbe359b"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Requirement already satisfied: pandas in /usr/local/lib/python3.13/dist-packages (2.2.3)\n",
+            "Requirement already satisfied: numpy in /usr/local/lib/python3.13/dist-packages (2.4.6)\n",
+            "Requirement already satisfied: matplotlib in /usr/local/lib/python3.13/dist-packages (3.10.0)\n",
+            "Requirement already satisfied: python-dateutil>=2.8.2 in /usr/local/lib/python3.13/dist-packages (from pandas) (2.9.0.post0)\n",
+            "Requirement already satisfied: pytz>=2020.1 in /usr/local/lib/python3.13/dist-packages (from pandas) (2025.2)\n",
+            "Requirement already satisfied: tzdata>=2022.7 in /usr/local/lib/python3.13/dist-packages (from pandas) (2026.6)\n",
+            "Requirement already satisfied: contourpy>=1.0.1 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (1.4.0)\n",
+            "Requirement already satisfied: cycler>=0.10 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (0.12.1)\n",
+            "Requirement already satisfied: fonttools>=4.22.0 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (4.69.1)\n",
+            "Requirement already satisfied: kiwisolver>=1.3.1 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (1.5.1)\n",
+            "Requirement already satisfied: packaging>=20.0 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (26.4)\n",
+            "Requirement already satisfied: pillow>=8 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (13.0.0)\n",
+            "Requirement already satisfied: pyparsing>=2.3.1 in /usr/local/lib/python3.13/dist-packages (from matplotlib) (3.3.4)\n",
+            "Requirement already satisfied: six>=1.5 in /usr/local/lib/python3.13/dist-packages (from python-dateutil>=2.8.2->pandas) (1.17.0)\n",
+            "python3: can't open file '/content/analysis.py': [Errno 2] No such file or directory\n"
+          ]
+        }
+      ],
+      "source": [
+        "!pip install pandas numpy matplotlib\n",
+        "!python analysis.py"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\"\"\"Retail sales analysis on a synthetic (simulated) dataset.\"\"\"\n",
+        "import numpy as np, pandas as pd, matplotlib\n",
+        "matplotlib.use(\"Agg\")\n",
+        "import matplotlib.pyplot as plt\n",
+        "\n",
+        "# 1. Create raw data with deliberate quality issues\n",
+        "rng = np.random.default_rng(42)\n",
+        "n = 2000\n",
+        "cats = {\"Electronics\": (15000, .10), \"Furniture\": (8000, .18), \"Clothing\": (1500, .35), \"Grocery\": (600, .12)}\n",
+        "cat = rng.choice(list(cats), n, p=[.2, .15, .35, .3])\n",
+        "discount = rng.choice([0, .05, .10, .20, .30], n, p=[.35, .2, .2, .15, .1])\n",
+        "qty = rng.integers(1, 6, n)\n",
+        "price = np.array([cats[c][0] for c in cat]) * rng.uniform(.6, 1.4, n)\n",
+        "sales = price * qty * (1 - discount)\n",
+        "profit = sales * (np.array([cats[c][1] for c in cat]) - discount * .8)\n",
+        "df = pd.DataFrame({\"order_date\": pd.to_datetime(\"2025-01-01\") + pd.to_timedelta(rng.integers(0, 365, n), \"D\"),\n",
+        "                   \"region\": rng.choice([\"North\", \"South\", \"East\", \"West\"], n),\n",
+        "                   \"category\": cat, \"quantity\": qty, \"discount\": discount,\n",
+        "                   \"sales\": sales.round(2), \"profit\": profit.round(2)})\n",
+        "df.loc[rng.choice(n, 40, replace=False), \"region\"] = np.nan\n",
+        "df = pd.concat([df, df.sample(25, random_state=1)], ignore_index=True)\n",
+        "df.to_csv(\"sales_data.csv\", index=False)\n",
+        "\n",
+        "# 2. Clean\n",
+        "df = pd.read_csv(\"sales_data.csv\", parse_dates=[\"order_date\"])\n",
+        "before = len(df)\n",
+        "df = df.drop_duplicates()\n",
+        "missing = df.region.isna().sum()\n",
+        "df[\"region\"] = df.region.fillna(\"Unknown\")\n",
+        "print(f\"Duplicates removed: {before - len(df)}, missing regions filled: {missing}\")\n",
+        "\n",
+        "# 3. Analyse\n",
+        "by_cat = df.groupby(\"category\")[[\"sales\", \"profit\"]].sum()\n",
+        "by_cat[\"margin_%\"] = by_cat.profit / by_cat.sales * 100\n",
+        "by_disc = df.groupby(\"discount\")[[\"sales\", \"profit\"]].sum()\n",
+        "by_disc[\"margin_%\"] = by_disc.profit / by_disc.sales * 100\n",
+        "monthly = df.groupby(df.order_date.dt.month).sales.sum()\n",
+        "print(by_cat.round(1), by_disc.round(1), monthly.round(0), sep=\"\\n\\n\")\n",
+        "print(f\"\\nTotal sales: {df.sales.sum():,.0f}  Total profit: {df.profit.sum():,.0f}\")\n",
+        "\n",
+        "# 4. Visualise\n",
+        "fig, ax = plt.subplots(1, 3, figsize=(15, 4))\n",
+        "by_cat.sales.sort_values().plot.barh(ax=ax[0], title=\"Sales by category\")\n",
+        "by_disc[\"margin_%\"].plot.bar(ax=ax[1], title=\"Profit margin % by discount\")\n",
+        "monthly.plot(ax=ax[2], marker=\"o\", title=\"Monthly sales\")\n",
+        "plt.tight_layout()\n",
+        "plt.savefig(\"dashboard.png\", dpi=120)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "X8FM-EylA6_T",
+        "outputId": "703a551a-6df5-4c6b-8913-ee246bb652f6"
+      },
+      "execution_count": 3,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Duplicates removed: 25, missing regions filled: 40\n",
+            "                  sales    profit  margin_%\n",
+            "category                                   \n",
+            "Clothing      2755743.7  792120.2      28.7\n",
+            "Electronics  17132736.0  645864.3       3.8\n",
+            "Furniture     6414307.6  717386.4      11.2\n",
+            "Grocery       1012191.9   61185.7       6.0\n",
+            "\n",
+            "               sales     profit  margin_%\n",
+            "discount                                 \n",
+            "0.00      10344021.3  1501932.7      14.5\n",
+            "0.05       5648080.8   606292.9      10.7\n",
+            "0.10       5790889.6   341261.5       5.9\n",
+            "0.20       3495073.7   -55708.6      -1.6\n",
+            "0.30       2036913.9  -177222.0      -8.7\n",
+            "\n",
+            "order_date\n",
+            "1     2661403.0\n",
+            "2     1911778.0\n",
+            "3     1798051.0\n",
+            "4     2300013.0\n",
+            "5     2610648.0\n",
+            "6     2046539.0\n",
+            "7     2482539.0\n",
+            "8     2380486.0\n",
+            "9     2121079.0\n",
+            "10    2056536.0\n",
+            "11    2586039.0\n",
+            "12    2359870.0\n",
+            "Name: sales, dtype: float64\n",
+            "\n",
+            "Total sales: 27,314,979  Total profit: 2,216,557\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [],
+      "metadata": {
+        "id": "YJBq8TZnCd9I"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [],
+      "metadata": {
+        "id": "BWJZUpsqBwds"
+      },
+      "execution_count": null,
+      "outputs": []
+    }
+  ]
+}
